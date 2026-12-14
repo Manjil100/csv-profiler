@@ -1,0 +1,40 @@
+import io
+import json
+import os
+import unittest
+from contextlib import redirect_stdout
+
+from csvprofile.cli import main
+
+SAMPLE = os.path.join(os.path.dirname(__file__), "..", "examples", "cafe_sales.csv")
+
+
+class CliTests(unittest.TestCase):
+    def run_cli(self, *args):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main([SAMPLE, *args])
+        return code, out.getvalue()
+
+    def test_text_report_lists_problems(self):
+        code, out = self.run_cli()
+        self.assertEqual(code, 0)
+        self.assertIn("241 rows", out)
+        self.assertIn("Worth a look", out)
+        self.assertIn("980", out)
+
+    def test_json_output(self):
+        code, out = self.run_cli("--json")
+        data = json.loads(out)
+        self.assertEqual(data["rows"], 241)
+        self.assertEqual(data["duplicate_rows"], 1)
+        types = {c["name"]: c["type"] for c in data["columns"]}
+        self.assertEqual(types["date"], "date")
+        self.assertEqual(types["loyalty_member"], "boolean")
+
+    def test_missing_file(self):
+        self.assertEqual(main(["no_such_file.csv"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

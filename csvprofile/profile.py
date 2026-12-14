@@ -107,8 +107,10 @@ def profile_column(name, values):
         col.warnings.append(f"{col.missing_pct:.0f}% missing")
     if col.invalid:
         col.warnings.append(f"{col.invalid} value(s) don't look like {"an" if col.type[0] in "aeiou" else "a"} {col.type}")
-    if name.lower().replace(" ", "_").endswith(("id", "_id")) and col.unique < len(present):
-        col.warnings.append(f"{len(present) - col.unique} repeated ID(s)")
+    if name.lower().replace(" ", "_").endswith(("id", "_id")):
+        col.histogram = []  # the spread of ID numbers tells you nothing
+        if col.unique < len(present):
+            col.warnings.append(f"{len(present) - col.unique} repeated ID(s)")
     if col.unique == 1 and col.count > 1:
         col.warnings.append("every row has the same value")
     if col.type == "text":

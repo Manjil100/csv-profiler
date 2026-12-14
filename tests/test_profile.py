@@ -1,0 +1,51 @@
+import os
+import tempfile
+import unittest
+
+from csvprofile.profile import histogram, profile_column, profile_file
+
+
+class ProfileTests(unittest.TestCase):
+    def test_numeric_stats_and_outliers(self):
+        col = profile_column("price", ["4", "5", "5", "6", "5", "4", "6", "95", ""])
+        self.assertEqual(col.type, "integer")
+        self.assertEqual(col.missing, 1)
+        self.assertEqual(col.stats["min"], 4)
+        self.assertEqual(col.stats["max"], 95)
+        self.assertEqual(col.stats["median"], 5)
+        self.assertEqual(col.stats["outliers"], 1)
+        self.assertTrue(any("outlier" in w for w in col.warnings))
+
+    def test_invalid_values_are_counted(self):
+        col = profile_column("qty", [str(n) for n in range(30)] + ["lots"])
+        self.assertEqual(col.type, "integer")
+        self.assertEqual(col.invalid, 1)
+
+    def test_text_capitals_warning_and_top_values(self):
+        col = profile_column("item", ["Latte", "latte", "Mocha", "Latte"])
+        self.assertEqual(col.top[0], ("Latte", 2))
+        self.assertTrue(any("capitals" in w for w in col.warnings))
+
+    def test_dates(self):
+        col = profile_column("day", ["2026-12-01", "2026-12-14", "2026-12-05"])
+        self.assertEqual(col.stats["earliest"], "2026-12-01")
+        self.assertEqual(col.stats["days_covered"], 14)
+
+    def test_histogram_counts_every_value(self):
+        values = [1, 2, 2, 3, 10]
+        self.assertEqual(sum(c for _, _, c in histogram(values, bins=3)), len(values))
+
+    def test_file_with_duplicates_and_ragged_rows(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False) as f:
+            f.write("a,b,c\n1,x,9\n1,x,9\n2,y\n")
+        try:
+            profile = profile_file(f.name)
+        finally:
+            os.unlink(f.name)
+        self.assertEqual(profile.rows, 3)
+        self.assertEqual(profile.duplicate_rows, 1)
+        self.assertEqual(profile.columns[2].missing, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

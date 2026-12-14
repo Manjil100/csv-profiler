@@ -1,0 +1,125 @@
+"""Work out the statistics for each column of a CSV file."""
+
+from collections import Counter
+from dataclasses import dataclass, field
+import statistics
+
+from .infer import infer_type, is_missing, read_csv, to_date, to_number
+
+
+@dataclass
+class Column:
+    name: str
+    type: str
+    count: int                 # rows in the file
+    missing: int
+    unique: int
+    invalid: int = 0           # values that don't fit the column's type
+    stats: dict = field(default_factory=dict)
+    top: list = field(default_factory=list)       # [(value, count)]
+    histogram: list = field(default_factory=list)  # [(low, high, count)]
+    warnings: list = field(default_factory=list)
+
+    @property
+    def missing_pct(self):
+        return 100 * self.missing / self.count if self.count else 0.0
+
+
+@dataclass
+class Profile:
+    path: str
+    rows: int
+    columns: list
+    duplicate_rows: int
+
+
+def quartiles(values):
+    """Q1 and Q3 using the same method as most spreadsheets."""
+    if len(values) < 4:
+        return min(values), max(values)
+    q = statistics.quantiles(values, n=4, method="inclusive")
+    return q[0], q[2]
+
+
+def histogram(values, bins=10):
+    low, high = min(values), max(values)
+    if low == high:
+        return [(low, high, len(values))]
+    width = (high - low) / bins
+    counts = [0] * bins
+    for v in values:
+        counts[min(int((v - low) / width), bins - 1)] += 1
+    return [(low + i * width, low + (i + 1) * width, c) for i, c in enumerate(counts)]
+
+
+def _numeric(col, present):
+    numbers = [n for n in map(to_number, present) if n is not None]
+    col.invalid = len(present) - len(numbers)
+    if not numbers:
+        return
+    q1, q3 = quartiles(numbers)
+    iqr = q3 - q1
+    # Tukey's rule: values more than 1.5 x IQR outside the middle half.
+    outliers = [n for n in numbers if n < q1 - 1.5 * iqr or n > q3 + 1.5 * iqr]
+    col.stats = {
+        "min": min(numbers),
+        "max": max(numbers),
+        "mean": statistics.fmean(numbers),
+        "median": statistics.median(numbers),
+        "std": statistics.stdev(numbers) if len(numbers) > 1 else 0.0,
+        "outliers": len(outliers),
+    }
+    col.histogram = histogram(numbers)
+    if outliers:
+        col.warnings.append(f"{len(outliers)} outlier(s), e.g. {outliers[0]:g}")
+    if col.stats["min"] < 0 < col.stats["median"]:
+        col.warnings.append("has a few negative values: check for refunds or sign errors")
+
+
+def _dates(col, present):
+    dates = [d for d in map(to_date, present) if d is not None]
+    col.invalid = len(present) - len(dates)
+    if dates:
+        col.stats = {"earliest": min(dates).date().isoformat(), "latest": max(dates).date().isoformat(),
+                     "days_covered": (max(dates) - min(dates)).days + 1}
+
+
+def profile_column(name, values):
+    present = [v.strip() for v in values if not is_missing(v)]
+    col = Column(name=name, type=infer_type(values), count=len(values),
+                 missing=len(values) - len(present), unique=len(set(present)))
+
+    if col.type in ("integer", "decimal"):
+        _numeric(col, present)
+    elif col.type == "date":
+        _dates(col, present)
+
+    if col.type in ("text", "boolean") or (col.type == "integer" and col.unique <= 12):
+        col.top = Counter(present).most_common(5)
+
+    # Things worth a second look.
+    if col.type == "empty":
+        col.warnings.append("column is completely empty")
+    elif col.missing_pct >= 20:
+        col.warnings.append(f"{col.missing_pct:.0f}% missing")
+    if col.invalid:
+        col.warnings.append(f"{col.invalid} value(s) don't look like a {col.type}")
+    if col.unique == 1 and col.count > 1:
+        col.warnings.append("every row has the same value")
+    if col.type == "text":
+        variants = Counter(v.lower() for v in present)
+        messy = sum(1 for v in variants if len({p for p in present if p.lower() == v}) > 1)
+        if messy:
+            col.warnings.append(f"{messy} value(s) spelt with different capitals, e.g. 'Latte' and 'latte'")
+    return col
+
+
+def profile_file(path, delimiter=None):
+    header, rows = read_csv(path, delimiter)
+    width = len(header)
+    # Pad short rows and trim long ones so every column lines up.
+    rows = [(row + [""] * width)[:width] for row in rows]
+    columns = [profile_column(name, [row[i] for row in rows]) for i, name in enumerate(header)]
+    seen = Counter(tuple(r) for r in rows)
+    duplicates = sum(c - 1 for c in seen.values() if c > 1)
+    return Profile(path=path, rows=len(rows), columns=columns, duplicate_rows=duplicates)

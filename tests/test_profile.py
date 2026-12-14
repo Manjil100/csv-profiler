@@ -14,7 +14,7 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(col.stats["max"], 95)
         self.assertEqual(col.stats["median"], 5)
         self.assertEqual(col.stats["outliers"], 1)
-        self.assertTrue(any("outlier" in w for w in col.warnings))
+        self.assertTrue(any("unusual" in w for w in col.warnings))
 
     def test_invalid_values_are_counted(self):
         col = profile_column("qty", [str(n) for n in range(30)] + ["lots"])

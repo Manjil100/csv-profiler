@@ -59,8 +59,10 @@ def _numeric(col, present):
         return
     q1, q3 = quartiles(numbers)
     iqr = q3 - q1
-    # Tukey's rule: values more than 1.5 x IQR outside the middle half.
-    outliers = [n for n in numbers if n < q1 - 1.5 * iqr or n > q3 + 1.5 * iqr]
+    # Tukey's "far out" rule: more than 3 x IQR outside the middle half.
+    # (1.5 x IQR flags too much in real data such as prices across categories.)
+    low, high = q1 - 3 * iqr, q3 + 3 * iqr
+    outliers = sorted((n for n in numbers if n < low or n > high), key=lambda n: -abs(n - statistics.median(numbers)))
     col.stats = {
         "min": min(numbers),
         "max": max(numbers),
@@ -70,8 +72,9 @@ def _numeric(col, present):
         "outliers": len(outliers),
     }
     col.histogram = histogram(numbers)
-    if outliers:
-        col.warnings.append(f"{len(outliers)} outlier(s), e.g. {outliers[0]:g}")
+    # Many "outliers" usually means a second group (food vs coffee prices), not mistakes.
+    if outliers and len(outliers) <= max(1, 0.05 * len(numbers)):
+        col.warnings.append(f"{len(outliers)} unusual value(s), the most extreme is {outliers[0]:g}")
     if col.stats["min"] < 0 < col.stats["median"]:
         col.warnings.append("has a few negative values: check for refunds or sign errors")
 
@@ -103,7 +106,9 @@ def profile_column(name, values):
     elif col.missing_pct >= 20:
         col.warnings.append(f"{col.missing_pct:.0f}% missing")
     if col.invalid:
-        col.warnings.append(f"{col.invalid} value(s) don't look like a {col.type}")
+        col.warnings.append(f"{col.invalid} value(s) don't look like {"an" if col.type[0] in "aeiou" else "a"} {col.type}")
+    if name.lower().replace(" ", "_").endswith(("id", "_id")) and col.unique < len(present):
+        col.warnings.append(f"{len(present) - col.unique} repeated ID(s)")
     if col.unique == 1 and col.count > 1:
         col.warnings.append("every row has the same value")
     if col.type == "text":

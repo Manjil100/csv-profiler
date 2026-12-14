@@ -7,6 +7,7 @@ import sys
 
 from . import __version__
 from .profile import profile_file
+from .report import write_html
 
 USE_COLOUR = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
 BOLD, DIM, YELLOW, CYAN, GREEN, RESET = "\033[1m", "\033[2m", "\033[33m", "\033[36m", "\033[32m", "\033[0m"
@@ -94,10 +95,14 @@ def main(argv=None):
         print(f"csvprofile: {err}", file=sys.stderr)
         return 1
 
+    if args.html:
+        write_html(profile, args.html)
     if args.json:
         print(json.dumps(to_json(profile), indent=2))
     else:
         print_report(profile)
+        if args.html:
+            print(f"\nHTML report written to {args.html}")
     return 0
 
 

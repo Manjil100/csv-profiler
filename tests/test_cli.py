@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 
@@ -31,6 +32,16 @@ class CliTests(unittest.TestCase):
         types = {c["name"]: c["type"] for c in data["columns"]}
         self.assertEqual(types["date"], "date")
         self.assertEqual(types["loyalty_member"], "boolean")
+
+    def test_html_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.html")
+            code, out = self.run_cli("--html", path)
+            self.assertEqual(code, 0)
+            page = open(path, encoding="utf-8").read()
+        self.assertIn("<svg", page)
+        self.assertIn("Worth a look", page)
+        self.assertNotIn("<script", page)
 
     def test_missing_file(self):
         self.assertEqual(main(["no_such_file.csv"]), 1)

@@ -106,7 +106,8 @@ def profile_column(name, values):
     elif col.missing_pct >= 20:
         col.warnings.append(f"{col.missing_pct:.0f}% missing")
     if col.invalid:
-        col.warnings.append(f"{col.invalid} value(s) don't look like {"an" if col.type[0] in "aeiou" else "a"} {col.type}")
+        article = "an" if col.type[0] in "aeiou" else "a"
+        col.warnings.append(f"{col.invalid} value(s) don't look like {article} {col.type}")
     if name.lower().replace(" ", "_").endswith(("id", "_id")):
         col.histogram = []  # the spread of ID numbers tells you nothing
         if col.unique < len(present):

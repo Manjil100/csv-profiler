@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "csv-profiler"
+version = "0.1.0"
+description = "A quick health check for any CSV file: types, gaps, outliers and typos in one command."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Manjil"}]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+csvprofile = "csvprofile.cli:main"
+
+[tool.setuptools]
+packages = ["csvprofile"]

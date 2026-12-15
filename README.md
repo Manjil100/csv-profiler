@@ -14,6 +14,7 @@ I built it because the first ten minutes with any new dataset are always the sam
 - **Unusual values:** numbers far outside the middle of the data (Tukey's 3 × IQR rule), like a `980` typed instead of `9.80`.
 - **Bad entries:** a word in a number column (`two`), or a date that can't exist (`31/11/2026`).
 - **Typos in categories:** the same value spelt with different capitals (`Latte` and `latte`).
+- **Stray spaces:** values with extra spaces at the start or end, such as `"Tauranga "`, which break lookups and joins.
 - **Duplicates:** repeated rows and repeated IDs.
 - **Odd signs:** negative values in a mostly positive column, which are often refunds or sign errors.
 

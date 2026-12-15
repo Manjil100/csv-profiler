@@ -112,6 +112,9 @@ def profile_column(name, values):
         col.histogram = []  # the spread of ID numbers tells you nothing
         if col.unique < len(present):
             col.warnings.append(f"{len(present) - col.unique} repeated ID(s)")
+    padded = sum(1 for v in values if not is_missing(v) and v != v.strip())
+    if padded:
+        col.warnings.append(f"{padded} value(s) have extra spaces at the start or end")
     if col.unique == 1 and col.count > 1:
         col.warnings.append("every row has the same value")
     if col.type == "text":

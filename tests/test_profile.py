@@ -46,6 +46,16 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(profile.duplicate_rows, 1)
         self.assertEqual(profile.columns[2].missing, 1)
 
+class WhitespaceTests(unittest.TestCase):
+    def test_extra_spaces_are_flagged(self):
+        col = profile_column("city", ["Tauranga", "Tauranga ", " Rotorua", "Hamilton", ""])
+        self.assertIn("2 value(s) have extra spaces at the start or end", col.warnings)
+        self.assertEqual(col.unique, 3)
+
+    def test_clean_values_give_no_space_warning(self):
+        col = profile_column("city", ["Tauranga", "Rotorua"])
+        self.assertFalse(any("spaces" in w for w in col.warnings))
+
 
 if __name__ == "__main__":
     unittest.main()

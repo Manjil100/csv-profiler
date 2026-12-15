@@ -84,13 +84,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="csvprofile", description="A quick health check for any CSV file.")
     parser.add_argument("file", help="CSV file to profile")
     parser.add_argument("--delimiter", help="column separator (guessed if not given)")
+    parser.add_argument("--columns", metavar="A,B", help="profile only these columns (comma separated)")
     parser.add_argument("--json", action="store_true", help="print the profile as JSON")
     parser.add_argument("--html", metavar="PATH", help="also write a standalone HTML report")
     parser.add_argument("--version", action="version", version=f"csvprofile {__version__}")
     args = parser.parse_args(argv)
 
     try:
-        profile = profile_file(args.file, args.delimiter)
+        wanted = [c.strip() for c in args.columns.split(",") if c.strip()] if args.columns else None
+        profile = profile_file(args.file, args.delimiter, wanted)
     except (OSError, ValueError, UnicodeDecodeError) as err:
         print(f"csvprofile: {err}", file=sys.stderr)
         return 1

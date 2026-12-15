@@ -3,7 +3,7 @@ import json
 import os
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 from csvprofile.cli import main
 
@@ -42,6 +42,19 @@ class CliTests(unittest.TestCase):
         self.assertIn("<svg", page)
         self.assertIn("Worth a look", page)
         self.assertNotIn("<script", page)
+
+    def test_columns_option(self):
+        code, out = self.run_cli("--columns", "item, total", "--json")
+        names = [c["name"] for c in json.loads(out)["columns"]]
+        self.assertEqual(names, ["item", "total"])
+
+    def test_unknown_column_is_explained(self):
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code = main([SAMPLE, "--columns", "price"])
+        self.assertEqual(code, 1)
+        self.assertIn("no column called 'price'", err.getvalue())
+        self.assertIn("unit_price", err.getvalue())
 
     def test_missing_file(self):
         self.assertEqual(main(["no_such_file.csv"]), 1)

@@ -125,12 +125,20 @@ def profile_column(name, values):
     return col
 
 
-def profile_file(path, delimiter=None):
+def profile_file(path, delimiter=None, columns=None):
+    """Profile a CSV file. Pass a list of column names to profile only those."""
     header, rows = read_csv(path, delimiter)
     width = len(header)
     # Pad short rows and trim long ones so every column lines up.
     rows = [(row + [""] * width)[:width] for row in rows]
-    columns = [profile_column(name, [row[i] for row in rows]) for i, name in enumerate(header)]
+    wanted = range(width)
+    if columns:
+        unknown = [c for c in columns if c not in header]
+        if unknown:
+            raise ValueError(f"no column called {', '.join(map(repr, unknown))}. "
+                             f"Columns are: {', '.join(header)}")
+        wanted = [header.index(c) for c in columns]
+    columns = [profile_column(header[i], [row[i] for row in rows]) for i in wanted]
     seen = Counter(tuple(r) for r in rows)
     duplicates = sum(c - 1 for c in seen.values() if c > 1)
     return Profile(path=path, rows=len(rows), columns=columns, duplicate_rows=duplicates)

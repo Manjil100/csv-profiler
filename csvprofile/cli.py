@@ -85,6 +85,8 @@ def main(argv=None):
     parser.add_argument("file", help="CSV file to profile")
     parser.add_argument("--delimiter", help="column separator (guessed if not given)")
     parser.add_argument("--columns", metavar="A,B", help="profile only these columns (comma separated)")
+    parser.add_argument("--encoding", default="utf-8-sig",
+                        help="text encoding of the file (default utf-8; Excel on Windows often saves cp1252)")
     parser.add_argument("--json", action="store_true", help="print the profile as JSON")
     parser.add_argument("--html", metavar="PATH", help="also write a standalone HTML report")
     parser.add_argument("--version", action="version", version=f"csvprofile {__version__}")
@@ -92,8 +94,15 @@ def main(argv=None):
 
     try:
         wanted = [c.strip() for c in args.columns.split(",") if c.strip()] if args.columns else None
-        profile = profile_file(args.file, args.delimiter, wanted)
-    except (OSError, ValueError, UnicodeDecodeError) as err:
+        profile = profile_file(args.file, args.delimiter, wanted, args.encoding)
+    except UnicodeDecodeError as err:
+        print(f"csvprofile: {args.file} isn't {args.encoding} text (byte {err.start} can't be read). "
+              "Files saved by Excel on Windows are often cp1252: try --encoding cp1252", file=sys.stderr)
+        return 1
+    except LookupError:
+        print(f"csvprofile: unknown encoding {args.encoding!r}", file=sys.stderr)
+        return 2
+    except (OSError, ValueError) as err:
         print(f"csvprofile: {err}", file=sys.stderr)
         return 1
 

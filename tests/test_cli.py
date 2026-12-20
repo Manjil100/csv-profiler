@@ -62,3 +62,29 @@ class CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_other_encodings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "excel.csv")
+            with open(path, "w", encoding="cp1252", newline="") as f:
+                f.write("café,price\nflat white,5.50\ncrème brûlée,9.00\n")
+            err = io.StringIO()
+            with redirect_stderr(err), redirect_stdout(io.StringIO()):
+                code = main([path])
+            self.assertEqual(code, 1)
+            self.assertIn("try --encoding cp1252", err.getvalue())
+
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = main([path, "--encoding", "cp1252", "--json"])
+            self.assertEqual(code, 0)
+            data = json.loads(out.getvalue())
+            self.assertEqual(data["columns"][0]["name"], "café")
+            self.assertEqual(data["rows"], 2)
+
+    def test_unknown_encoding(self):
+        err = io.StringIO()
+        with redirect_stderr(err), redirect_stdout(io.StringIO()):
+            code = main([SAMPLE, "--encoding", "klingon"])
+        self.assertEqual(code, 2)
+        self.assertIn("unknown encoding 'klingon'", err.getvalue())

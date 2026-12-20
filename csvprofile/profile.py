@@ -125,9 +125,9 @@ def profile_column(name, values):
     return col
 
 
-def profile_file(path, delimiter=None, columns=None):
+def profile_file(path, delimiter=None, columns=None, encoding="utf-8-sig"):
     """Profile a CSV file. Pass a list of column names to profile only those."""
-    header, rows = read_csv(path, delimiter)
+    header, rows = read_csv(path, delimiter, encoding)
     width = len(header)
     # Pad short rows and trim long ones so every column lines up.
     rows = [(row + [""] * width)[:width] for row in rows]

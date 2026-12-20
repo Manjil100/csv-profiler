@@ -36,6 +36,7 @@ csvprofile examples/cafe_sales.csv --html report.html   # standalone HTML report
 csvprofile examples/cafe_sales.csv --json          # the same profile as JSON
 csvprofile data.txt --delimiter ";"                # set the separator yourself
 csvprofile examples/cafe_sales.csv --columns item,total   # only these columns
+csvprofile export.csv --encoding cp1252                   # a file saved by Excel on Windows
 ```
 
 The separator (`,` `;` tab or `|`) is guessed if you don't give one, and blank header cells get names like `column_3`.

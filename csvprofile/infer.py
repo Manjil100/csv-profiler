@@ -8,8 +8,9 @@ TRUE_FALSE = {"true", "false", "yes", "no", "y", "n", "t", "f"}
 DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%Y/%m/%d", "%d %b %Y", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S")
 
 
-def read_csv(path, delimiter=None, encoding="utf-8-sig"):
-    """Return (header, rows). Guesses the delimiter (, ; tab |) if not given."""
+def read_csv(path, delimiter=None, encoding="utf-8-sig", max_rows=None):
+    """Return (header, rows, more). Guesses the delimiter (, ; tab |) if not given.
+    With max_rows, stops after that many rows; `more` says whether rows were left unread."""
     with open(path, newline="", encoding=encoding) as f:
         sample = f.read(64 * 1024)
         f.seek(0)
@@ -23,8 +24,16 @@ def read_csv(path, delimiter=None, encoding="utf-8-sig"):
         if header is None:
             raise ValueError("the file is empty")
         header = [h.strip() or f"column_{i + 1}" for i, h in enumerate(header)]
-        rows = [row for row in reader if any(cell.strip() for cell in row)]
-    return header, rows
+        rows = []
+        more = False
+        for row in reader:
+            if not any(cell.strip() for cell in row):
+                continue
+            if max_rows is not None and len(rows) >= max_rows:
+                more = True
+                break
+            rows.append(row)
+    return header, rows, more
 
 
 def is_missing(value):

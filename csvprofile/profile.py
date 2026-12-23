@@ -31,6 +31,7 @@ class Profile:
     rows: int
     columns: list
     duplicate_rows: int
+    sampled: bool = False      # True when --max-rows stopped before the end of the file
 
 
 def quartiles(values):
@@ -125,9 +126,9 @@ def profile_column(name, values):
     return col
 
 
-def profile_file(path, delimiter=None, columns=None, encoding="utf-8-sig"):
+def profile_file(path, delimiter=None, columns=None, encoding="utf-8-sig", max_rows=None):
     """Profile a CSV file. Pass a list of column names to profile only those."""
-    header, rows = read_csv(path, delimiter, encoding)
+    header, rows, more = read_csv(path, delimiter, encoding, max_rows)
     width = len(header)
     # Pad short rows and trim long ones so every column lines up.
     rows = [(row + [""] * width)[:width] for row in rows]
@@ -141,4 +142,4 @@ def profile_file(path, delimiter=None, columns=None, encoding="utf-8-sig"):
     columns = [profile_column(header[i], [row[i] for row in rows]) for i in wanted]
     seen = Counter(tuple(r) for r in rows)
     duplicates = sum(c - 1 for c in seen.values() if c > 1)
-    return Profile(path=path, rows=len(rows), columns=columns, duplicate_rows=duplicates)
+    return Profile(path=path, rows=len(rows), columns=columns, duplicate_rows=duplicates, sampled=more)

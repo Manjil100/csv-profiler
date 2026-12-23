@@ -60,9 +60,6 @@ class CliTests(unittest.TestCase):
         self.assertEqual(main(["no_such_file.csv"]), 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_other_encodings(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "excel.csv")
@@ -88,3 +85,27 @@ if __name__ == "__main__":
             code = main([SAMPLE, "--encoding", "klingon"])
         self.assertEqual(code, 2)
         self.assertIn("unknown encoding 'klingon'", err.getvalue())
+
+    def test_max_rows_reads_only_the_start(self):
+        code, out = self.run_cli("--max-rows", "50")
+        self.assertEqual(code, 0)
+        self.assertIn("50 rows (first rows only, --max-rows)", out)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            main([SAMPLE, "--max-rows", "50", "--json"])
+        data = json.loads(out.getvalue())
+        self.assertEqual(data["rows"], 50)
+        self.assertTrue(data["sampled"])
+        code, out = self.run_cli("--max-rows", "100000")
+        self.assertIn("241 rows ·", out)  # the whole file fits, so it isn't marked as sampled
+
+    def test_max_rows_must_be_positive(self):
+        err = io.StringIO()
+        with redirect_stderr(err), redirect_stdout(io.StringIO()):
+            code = main([SAMPLE, "--max-rows", "0"])
+        self.assertEqual(code, 2)
+        self.assertIn("--max-rows must be 1 or more", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

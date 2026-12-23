@@ -46,7 +46,8 @@ def print_report(profile, out=None):
     p = lambda *a: print(*a, file=out)
     name_w = max(6, *(len(c.name) for c in profile.columns))
     p(paint(BOLD, f"{os.path.basename(profile.path)}") +
-      f"  {profile.rows:,} rows · {len(profile.columns)} columns · {profile.duplicate_rows} duplicate row(s)")
+      f"  {profile.rows:,} rows{' (first rows only, --max-rows)' if profile.sampled else ''} · "
+      f"{len(profile.columns)} columns · {profile.duplicate_rows} duplicate row(s)")
     p()
     p(paint(DIM, f"{'column':<{name_w}}  {'type':<8} {'missing':>7} {'unique':>6}  {'shape':<10}  summary"))
     for col in profile.columns:
@@ -71,6 +72,7 @@ def to_json(profile):
     return {
         "file": os.path.basename(profile.path),
         "rows": profile.rows,
+        "sampled": profile.sampled,
         "duplicate_rows": profile.duplicate_rows,
         "columns": [
             {"name": c.name, "type": c.type, "missing": c.missing, "unique": c.unique, "invalid": c.invalid,
@@ -87,6 +89,8 @@ def main(argv=None):
     parser.add_argument("--columns", metavar="A,B", help="profile only these columns (comma separated)")
     parser.add_argument("--encoding", default="utf-8-sig",
                         help="text encoding of the file (default utf-8; Excel on Windows often saves cp1252)")
+    parser.add_argument("--max-rows", type=int, metavar="N",
+                        help="read only the first N rows, for a quick look at a huge file")
     parser.add_argument("--json", action="store_true", help="print the profile as JSON")
     parser.add_argument("--html", metavar="PATH", help="also write a standalone HTML report")
     parser.add_argument("--version", action="version", version=f"csvprofile {__version__}")
@@ -94,7 +98,10 @@ def main(argv=None):
 
     try:
         wanted = [c.strip() for c in args.columns.split(",") if c.strip()] if args.columns else None
-        profile = profile_file(args.file, args.delimiter, wanted, args.encoding)
+        if args.max_rows is not None and args.max_rows < 1:
+            print("csvprofile: --max-rows must be 1 or more", file=sys.stderr)
+            return 2
+        profile = profile_file(args.file, args.delimiter, wanted, args.encoding, args.max_rows)
     except UnicodeDecodeError as err:
         print(f"csvprofile: {args.file} isn't {args.encoding} text (byte {err.start} can't be read). "
               "Files saved by Excel on Windows are often cp1252: try --encoding cp1252", file=sys.stderr)

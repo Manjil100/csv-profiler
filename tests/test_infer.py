@@ -27,7 +27,7 @@ class InferTests(unittest.TestCase):
         with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False) as f:
             f.write("name;price\nlatte;5.5\n;\nmocha;6\n")
         try:
-            header, rows = read_csv(f.name)
+            header, rows, _ = read_csv(f.name)
         finally:
             os.unlink(f.name)
         self.assertEqual(header, ["name", "price"])

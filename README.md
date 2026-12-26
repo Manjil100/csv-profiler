@@ -17,6 +17,7 @@ I built it because the first ten minutes with any new dataset are always the sam
 - **Stray spaces:** values with extra spaces at the start or end, such as `"Tauranga "`, which break lookups and joins.
 - **Duplicates:** repeated rows and repeated IDs.
 - **Odd signs:** negative values in a mostly positive column, which are often refunds or sign errors.
+- **Suspicious dates:** placeholder dates like `1900-01-01` or `9999-12-31` that a system writes when it doesn't know the real one, and dates more than a year in the future, which are usually typos (`2062` for `2026`).
 
 ## Install
 

@@ -2,6 +2,7 @@
 
 from collections import Counter
 from dataclasses import dataclass, field
+import datetime
 import statistics
 
 from .infer import infer_type, is_missing, read_csv, to_date, to_number
@@ -80,12 +81,29 @@ def _numeric(col, present):
         col.warnings.append("has a few negative values: check for refunds or sign errors")
 
 
+# Dates that systems write when the real one is unknown.
+PLACEHOLDER_DATES = {datetime.date(1900, 1, 1), datetime.date(1970, 1, 1), datetime.date(9999, 12, 31)}
+
+
+def today():
+    return datetime.date.today()
+
+
 def _dates(col, present):
     dates = [d for d in map(to_date, present) if d is not None]
     col.invalid = len(present) - len(dates)
-    if dates:
-        col.stats = {"earliest": min(dates).date().isoformat(), "latest": max(dates).date().isoformat(),
-                     "days_covered": (max(dates) - min(dates)).days + 1}
+    if not dates:
+        return
+    col.stats = {"earliest": min(dates).date().isoformat(), "latest": max(dates).date().isoformat(),
+                 "days_covered": (max(dates) - min(dates)).days + 1}
+    placeholders = [d for d in dates if d.date() in PLACEHOLDER_DATES]
+    if placeholders:
+        shown = ", ".join(sorted({d.date().isoformat() for d in placeholders}))
+        col.warnings.append(f"{len(placeholders)} placeholder date(s) ({shown}), which usually mean the date is unknown")
+    # A date a few days ahead can be a booking; a year or more ahead is usually a typo.
+    future = [d for d in dates if d.date() not in PLACEHOLDER_DATES and d.date() > today() + datetime.timedelta(days=365)]
+    if future:
+        col.warnings.append(f"{len(future)} date(s) more than a year in the future, the latest {max(future).date().isoformat()}: check for typos")
 
 
 def profile_column(name, values):

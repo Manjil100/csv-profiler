@@ -1,3 +1,4 @@
+import datetime
 import os
 import tempfile
 import unittest
@@ -30,6 +31,18 @@ class ProfileTests(unittest.TestCase):
         col = profile_column("day", ["2026-12-01", "2026-12-14", "2026-12-05"])
         self.assertEqual(col.stats["earliest"], "2026-12-01")
         self.assertEqual(col.stats["days_covered"], 14)
+
+    def test_placeholder_and_future_dates(self):
+        from unittest import mock
+        values = ["2026-12-01", "1900-01-01", "2026-12-20", "9999-12-31", "2062-12-01", "2027-01-10", "2026-11-30"]
+        with mock.patch("csvprofile.profile.today", return_value=datetime.date(2026, 12, 26)):
+            col = profile_column("signed_up", values)
+        self.assertIn("2 placeholder date(s) (1900-01-01, 9999-12-31), which usually mean the date is unknown", col.warnings)
+        # 2027-01-10 is only two weeks away, so only 2062 counts as a likely typo.
+        self.assertIn("1 date(s) more than a year in the future, the latest 2062-12-01: check for typos", col.warnings)
+        with mock.patch("csvprofile.profile.today", return_value=datetime.date(2026, 12, 26)):
+            clean = profile_column("day", ["2026-12-01", "2026-12-14", "2026-12-05"])
+        self.assertEqual(clean.warnings, [])
 
     def test_histogram_counts_every_value(self):
         values = [1, 2, 2, 3, 10]
